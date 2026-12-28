@@ -166,6 +166,7 @@ Behavior:
     private let baseURL: String
     private let preferredModel: String
     private let preferredFallbackModel: String
+    private let reasoningEffort: PostProcessingReasoningEffort
     private let instructionExecutionGuardEnabled: Bool
     private let transport: Transport
     private let defaultModel = "openai/gpt-oss-20b"
@@ -181,6 +182,7 @@ Behavior:
         baseURL: String = "https://api.groq.com/openai/v1",
         preferredModel: String = "",
         preferredFallbackModel: String = "",
+        reasoningEffort: PostProcessingReasoningEffort = .automatic,
         instructionExecutionGuardEnabled: Bool = true,
         transport: @escaping Transport = { try await LLMAPITransport.data(for: $0) }
     ) {
@@ -188,6 +190,7 @@ Behavior:
         self.baseURL = baseURL
         self.preferredModel = preferredModel.trimmingCharacters(in: .whitespacesAndNewlines)
         self.preferredFallbackModel = preferredFallbackModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.reasoningEffort = reasoningEffort
         self.instructionExecutionGuardEnabled = instructionExecutionGuardEnabled
         self.transport = transport
     }
@@ -500,6 +503,12 @@ Behavior:
         preferredModel.isEmpty ? defaultModel : preferredModel
     }
 
+    /// The preference describes the selected post-processing model. The fallback may
+    /// not accept the same values, so it keeps its own defaults.
+    private func reasoningEffortOverride(for model: String) -> String? {
+        model == resolvedPrimaryModel() ? reasoningEffort.requestValue : nil
+    }
+
     private func resolvedRetryModel(for primaryModel: String) -> String? {
         if !preferredFallbackModel.isEmpty {
             return preferredFallbackModel == primaryModel ? nil : preferredFallbackModel
@@ -596,6 +605,7 @@ Model: \(model)
             temperature: 0,
             defaultModel: defaultModel,
             defaultReasoningEffort: defaultModelReasoningEffort,
+            reasoningEffortOverride: reasoningEffortOverride(for: model),
             defaultMaxCompletionTokens: postProcessingMaxCompletionTokens
         )) { _, new in new }
 
@@ -757,6 +767,7 @@ Model: \(model)
             temperature: 0,
             defaultModel: defaultModel,
             defaultReasoningEffort: defaultModelReasoningEffort,
+            reasoningEffortOverride: reasoningEffortOverride(for: model),
             defaultMaxCompletionTokens: postProcessingMaxCompletionTokens
         )) { _, new in new }
 
@@ -936,6 +947,7 @@ Model: \(model)
             temperature: 0,
             defaultModel: defaultModel,
             defaultReasoningEffort: defaultModelReasoningEffort,
+            reasoningEffortOverride: reasoningEffortOverride(for: model),
             defaultMaxCompletionTokens: postProcessingMaxCompletionTokens
         )) { _, new in new }
 

@@ -337,6 +337,15 @@ final class AppState: ObservableObject, @unchecked Sendable {
         }
     }
 
+    @Published var postProcessingReasoningEffort: PostProcessingReasoningEffort {
+        didSet {
+            UserDefaults.standard.set(
+                postProcessingReasoningEffort.rawValue,
+                forKey: PostProcessingReasoningEffort.storageKey
+            )
+        }
+    }
+
     @Published var postProcessingFallbackModel: String {
         didSet {
             UserDefaults.standard.set(postProcessingFallbackModel, forKey: postProcessingFallbackModelStorageKey)
@@ -739,6 +748,7 @@ final class AppState: ObservableObject, @unchecked Sendable {
         let transcriptionAPIURL = Self.loadOptionalStoredAPIValue(account: transcriptionAPIURLStorageKey)
         let transcriptionAPIKey = Self.loadStoredAPIKey(account: transcriptionAPIKeyStorageKey)
         let postProcessingModel = UserDefaults.standard.string(forKey: postProcessingModelStorageKey) ?? Self.defaultPostProcessingModel
+        let postProcessingReasoningEffort = PostProcessingReasoningEffort.load(from: .standard)
         let postProcessingFallbackModel = Self.loadStoredPostProcessingFallbackModel(
             key: postProcessingFallbackModelStorageKey
         )
@@ -863,6 +873,7 @@ final class AppState: ObservableObject, @unchecked Sendable {
         )
         self.transcriptionModel = transcriptionModel
         self.postProcessingModel = postProcessingModel
+        self.postProcessingReasoningEffort = postProcessingReasoningEffort
         self.postProcessingFallbackModel = postProcessingFallbackModel
         self.contextModel = contextModel
         self.holdShortcut = shortcuts.hold
@@ -1372,6 +1383,7 @@ final class AppState: ObservableObject, @unchecked Sendable {
             baseURL: apiBaseURL,
             preferredModel: postProcessingModel,
             preferredFallbackModel: postProcessingFallbackModel,
+            reasoningEffort: postProcessingReasoningEffort,
             instructionExecutionGuardEnabled: instructionExecutionGuardEnabled
         )
         let capturedCustomVocabulary = customVocabulary
@@ -2957,6 +2969,7 @@ final class AppState: ObservableObject, @unchecked Sendable {
             baseURL: apiBaseURL,
             preferredModel: postProcessingModel,
             preferredFallbackModel: postProcessingFallbackModel,
+            reasoningEffort: postProcessingReasoningEffort,
             instructionExecutionGuardEnabled: instructionExecutionGuardEnabled
         )
 

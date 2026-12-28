@@ -7,6 +7,8 @@ enum ModelConfigurationTests {
         testModelListsAreConsistent()
         testThinkTagStripping()
         testGroqSelectionMigration()
+        testReasoningEffortPreferencePersistence()
+        testReasoningEffortOverride()
     }
 
     private static func testProviderlessAliasesMatchCanonicalModels() {
@@ -88,6 +90,46 @@ enum ModelConfigurationTests {
             TestSupport.expect(defaults.object(forKey: key) == nil, "Migration should not populate missing preferences")
         }
         assertSameConfig("qwen3.6-27b", "qwen/qwen3.6-27b")
+    }
+
+    private static func testReasoningEffortPreferencePersistence() {
+        let suite = "FreeFlowTests.ReasoningEffort.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = PostProcessingReasoningEffort.storageKey
+
+        TestSupport.expect(
+            PostProcessingReasoningEffort.load(from: defaults) == .automatic,
+            "Installs without a preference must keep automatic reasoning"
+        )
+        TestSupport.expect(defaults.object(forKey: key) == nil, "Loading the default must not persist a choice")
+        for effort in PostProcessingReasoningEffort.allCases {
+            defaults.set(effort.rawValue, forKey: key)
+            TestSupport.expect(PostProcessingReasoningEffort.load(from: defaults) == effort, "Saved effort must reload")
+        }
+        defaults.set("synthetic-unknown", forKey: key)
+        TestSupport.expect(
+            PostProcessingReasoningEffort.load(from: defaults) == .automatic,
+            "Unknown saved values must fall back to automatic"
+        )
+    }
+
+    private static func testReasoningEffortOverride() {
+        func effort(_ model: String, _ override: String?) -> String? {
+            ModelConfiguration.nonContentRequestOptions(
+                model: model,
+                temperature: 0,
+                defaultModel: "synthetic-default",
+                defaultReasoningEffort: "low",
+                reasoningEffortOverride: override
+            )["reasoning_effort"] as? String
+        }
+        TestSupport.expectEqual(effort("example/unknown-model", nil), nil)
+        TestSupport.expectEqual(effort("synthetic-default", nil), "low")
+        TestSupport.expectEqual(effort("qwen/qwen3.8-27b", nil), "none")
+        for model in ["example/unknown-model", "synthetic-default", "qwen/qwen3.8-27b"] {
+            TestSupport.expectEqual(effort(model, "high"), "high")
+        }
     }
 
     private static func assertSameConfig(_ alias: String, _ canonical: String) {

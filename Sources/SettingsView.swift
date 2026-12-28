@@ -202,6 +202,21 @@ struct ProviderSettingsFields: View {
                 .foregroundStyle(.orange)
             }
 
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Post-Processing Reasoning Effort")
+                    .font(.caption.weight(.semibold))
+                Picker("", selection: $appState.postProcessingReasoningEffort) {
+                    ForEach(PostProcessingReasoningEffort.allCases) { effort in
+                        Text(effort.title).tag(effort)
+                    }
+                }
+                .accessibilityLabel("Post-Processing Reasoning Effort")
+                .labelsHidden()
+                Text("Less reasoning can make cleanup faster. Not every model accepts every value; choose Automatic if cleanup starts failing. Does not apply to the fallback model.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             ModelDropdownView(
                 title: "Post-Processing Fallback Model",
                 subtitle: "Used as the explicit retry model for transcript cleanup and Edit Mode transforms.",
@@ -1873,6 +1888,7 @@ struct PromptsSettingsView: View {
             baseURL: appState.apiBaseURL,
             preferredModel: appState.postProcessingModel,
             preferredFallbackModel: appState.postProcessingFallbackModel,
+            reasoningEffort: appState.postProcessingReasoningEffort,
             instructionExecutionGuardEnabled: appState.instructionExecutionGuardEnabled
         )
         let input = systemTestInput

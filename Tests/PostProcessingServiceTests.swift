@@ -14,6 +14,7 @@ enum PostProcessingServiceTests {
         testEmptySentinelForSubstantiveSpeechFallsBack()
         testEmptySentinelFromBothModelsKeepsRawTranscript()
         testEmptySentinelForShortSpeechIsTrusted()
+        testReasoningEffortAppliesToSelectedModelOnly()
     }
 
     private static let directive = "The dictation is primarily in Russian"
@@ -234,12 +235,45 @@ enum PostProcessingServiceTests {
         TestSupport.expectEqual(run.requests.map(\.model), ["synthetic-primary"])
     }
 
+    private static func testReasoningEffortAppliesToSelectedModelOnly() {
+        let reply: @Sendable (String) -> String = { $0 == "synthetic-primary" ? "" : "Synthetic result." }
+        let cases: [(PostProcessingReasoningEffort, String?)] = [(.automatic, nil), (.off, "none"), (.low, "low")]
+        for (effort, expected) in cases {
+            let recorder = RequestRecorder()
+            let service = makeService(recorder: recorder, reasoningEffort: effort, reply: reply)
+            _ = runService {
+                try await service.postProcess(
+                    transcript: "synthetic transcript", context: makeContext(), customVocabulary: ""
+                )
+            }
+            _ = runService {
+                try await service.commandTransform(
+                    selectedText: "Synthetic selected text.", voiceCommand: "Shorten this.",
+                    context: makeContext(), customVocabulary: ""
+                )
+            }
+            _ = runService {
+                try await service.translateVerbatim(transcript: "synthetic transcript", targetLanguage: "German")
+            }
+            let requests = recorder.captured
+            TestSupport.expectEqual(requests.map(\.model), Array(
+                repeating: ["synthetic-primary", "synthetic-fallback"], count: 3
+            ).flatMap { $0 })
+            for request in requests {
+                TestSupport.expectEqual(
+                    request.reasoningEffort, request.model == "synthetic-primary" ? expected : nil
+                )
+            }
+        }
+    }
+
     // MARK: - Request capture
 
     private struct CapturedRequest {
         let model: String
         let systemPrompt: String
         let userPrompt: String
+        let reasoningEffort: String?
     }
 
     private struct ProcessingRun {
@@ -280,7 +314,8 @@ enum PostProcessingServiceTests {
                 return CapturedRequest(
                     model: json["model"] as? String ?? "",
                     systemPrompt: system?["content"] as? String ?? "",
-                    userPrompt: user?["content"] as? String ?? ""
+                    userPrompt: user?["content"] as? String ?? "",
+                    reasoningEffort: json["reasoning_effort"] as? String
                 )
             }
         }
@@ -373,6 +408,7 @@ enum PostProcessingServiceTests {
 
     private static func makeService(
         recorder: RequestRecorder,
+        reasoningEffort: PostProcessingReasoningEffort = .automatic,
         reply: @escaping @Sendable (String) -> String
     ) -> PostProcessingService {
         PostProcessingService(
@@ -380,6 +416,7 @@ enum PostProcessingServiceTests {
             baseURL: "https://example.invalid/v1",
             preferredModel: "synthetic-primary",
             preferredFallbackModel: "synthetic-fallback",
+            reasoningEffort: reasoningEffort,
             transport: { request in
                 recorder.record(request.httpBody)
                 let json = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any]

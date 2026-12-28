@@ -7,12 +7,46 @@ public struct ModelConfig {
     public let shouldStripThinkTags: Bool
 }
 
+/// User-selected `reasoning_effort` for the post-processing model.
+enum PostProcessingReasoningEffort: String, CaseIterable, Identifiable {
+    /// Keep FreeFlow's per-model defaults, or the provider's default for other models.
+    case automatic
+    case off = "none"
+    case low
+    case medium
+    case high
+
+    static let storageKey = "post_processing_reasoning_effort"
+
+    var id: String { rawValue }
+
+    /// Value to send to the provider, or nil to leave the request unchanged.
+    var requestValue: String? {
+        self == .automatic ? nil : rawValue
+    }
+
+    var title: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .off: return "None"
+        case .low: return "Low"
+        case .medium: return "Medium"
+        case .high: return "High"
+        }
+    }
+
+    static func load(from defaults: UserDefaults) -> Self {
+        defaults.string(forKey: storageKey).flatMap(Self.init(rawValue:)) ?? .automatic
+    }
+}
+
 public struct ModelConfiguration {
     public static func nonContentRequestOptions(
         model: String,
         temperature: Double,
         defaultModel: String? = nil,
         defaultReasoningEffort: String? = nil,
+        reasoningEffortOverride: String? = nil,
         defaultMaxCompletionTokens: Int? = nil
     ) -> [String: Any] {
         var options: [String: Any] = ["model": model, "temperature": temperature]
@@ -22,7 +56,9 @@ public struct ModelConfiguration {
         } else if model == defaultModel, let defaultMaxCompletionTokens {
             options["max_completion_tokens"] = defaultMaxCompletionTokens
         }
-        if let effort = config.reasoningEffort {
+        if let reasoningEffortOverride {
+            options["reasoning_effort"] = reasoningEffortOverride
+        } else if let effort = config.reasoningEffort {
             options["reasoning_effort"] = effort
         } else if model == defaultModel, let defaultReasoningEffort {
             options["reasoning_effort"] = defaultReasoningEffort
